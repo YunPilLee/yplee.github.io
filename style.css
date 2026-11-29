@@ -245,7 +245,7 @@ a{color:var(--blue)}
 
 /* 세로로 들고 있을 때 회전 안내 (작은 화면) */
 #rotate-hint{display:none}
-@media (orientation:portrait) and (max-width:700px){
+@media (orientation:portrait) and (max-width:700px),(orientation:portrait) and (pointer:coarse){
   #rotate-hint{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--ink);color:#fff;font-size:22px}
   #rotate-hint small{opacity:.7;font-size:14px}
   #rotate-hint .phone{display:inline-block;width:46px;height:78px;border:5px solid var(--yellow);border-radius:10px;animation:rot 1.8s ease-in-out infinite}
@@ -649,3 +649,100 @@ a{color:var(--blue)}
 .qrow .info .d{font-size:12px;white-space:nowrap}
 .qrow .buy{min-width:66px;padding:3px 6px;font-size:13px}
 .sheet:has(.qrow) .sec-title{margin:6px 0 4px}
+
+/* ───────── v2.10 실기기 대응: 주소창이 있는 가로 폰 (568×320 ~ 760×350) ─────────
+   기존 배치는 주소창 없는 844×390에 맞춰져 있어, 실제 폰 브라우저에서는 패널 줄이 한 글자씩 꺾이고
+   설정 버튼이 잘리고 퀘스트 줄이 그리기 버튼과 겹쳤다. 좁은 가로 화면에서는 탭 막대·패널 줄을 줄이고,
+   설정은 화면 오른쪽 위 모서리(탭 막대 위)로, 그리기 버튼은 폭을 고정해 퀘스트 줄이 그 앞에서 멈추게 한다. */
+body{word-break:keep-all}
+@media (max-width:760px) and (orientation:landscape){
+  /* 탭 막대: 좁게, 맨 위는 설정 버튼 자리 */
+  #tabs{width:calc(54px + env(safe-area-inset-right));padding:42px calc(3px + env(safe-area-inset-right)) 4px 3px}
+  #tabs button{font-size:10.5px;border-radius:10px}
+  #tabs button [data-icon]{width:min(21px,5.2vh)!important;height:min(21px,5.2vh)!important}
+  #btn-settings{position:fixed;top:5px;right:calc(env(safe-area-inset-right) + 10px);z-index:20;width:34px;height:34px;margin:0;background:#fff}
+  /* 패널: 화면의 40%까지, 줄은 촘촘하게 */
+  #panel{width:clamp(220px,40vw,300px);padding:8px 8px 12px}
+  .panel-title{font-size:16px;margin:2px 0 6px 24px}
+  .buy-mode{gap:4px}
+  .buy-mode .panel-title{display:none}
+  .buy-mode button{flex:1;padding:3px 0;font-size:12.5px}
+  .row,#upg-list .row{gap:6px;padding:6px 7px}
+  .ic-tile{width:30px;height:30px;border-radius:9px}
+  .ic-tile [data-icon],.ic-tile .svgi{width:22px;height:22px}
+  .row .t{font-size:14px;gap:4px}
+  .lv{font-size:10px;padding:0 5px}
+  .row .d{font-size:12px}
+  .buy{min-width:58px;padding:3px 4px;font-size:12px}
+  .buy small{font-size:11.5px}
+  /* 상단 줄: 레벨 · 자원 · 스테이지 (설정은 모서리로 갔다) */
+  #hud-top{gap:5px;padding:5px 6px 0 calc(env(safe-area-inset-left) + 8px)}
+  #hero-chip{width:32px;height:32px;padding:3px}
+  #hero-chip b{right:-7px;bottom:-5px;min-width:18px;height:16px;font-size:11px;line-height:16px;padding:0 4px}
+  .res-group{min-width:0;flex:0 1 auto;height:28px;padding:0 6px 0 3px}
+  .res-group .res{min-width:0;padding-right:5px}
+  .res-group .res+.res{padding-left:5px}
+  .res-group .res .ri{width:18px;height:18px;margin-right:2px}
+  .res-group .res b{font-size:13px}
+  #stage-slot{flex:none}
+  #stage-slot #stage-badge{height:28px;padding:0 9px;gap:5px}
+  #stage-slot #stage-label{font-size:14px}
+  #stage-slot #stage-progress{width:28px;height:7px}
+  /* 전투력은 숫자만, 대사는 그 왼쪽까지 */
+  #cp-pill{top:40px;right:8px}
+  #cp-pill .cp-l{display:none}
+  #cp-pill b{font-size:14px}
+  #story-line{top:40px;left:8px;max-width:calc(100% - 104px);font-size:13px;padding:6px 10px}
+  /* 아래: 그리기 버튼 폭 고정 → 퀘스트 줄은 그 앞까지 */
+  .fab{width:126px;justify-content:center;padding:4px 8px 4px 6px;border-radius:15px;column-gap:5px}
+  .fab-ic{width:28px!important;height:28px!important}
+  .fab-t{font-size:14px}
+  .fab small{font-size:11px}
+  #quest-bar{width:auto;right:146px;min-height:36px;padding:3px 6px 3px 8px;gap:6px;bottom:10px}
+  #quest-bar .q-ic,#quest-bar .q-ic [data-icon]{width:22px;height:22px}
+  #q-text{font-size:13.5px}
+  #q-reward{font-size:12px}
+  #fever{bottom:52px}
+  #skills{bottom:60px;right:8px;gap:5px}
+  .skill-btn{width:36px;height:36px;padding:6px}
+  #boss-hud{top:40px;right:8px;width:min(64%,300px)}
+  #btn-boss{top:40px;right:8px}
+}
+/* 값은 통째로 줄을 바꾼다 (1.2%/ 초 처럼 끊기지 않게) */
+.row .d b,.row .d .nx{white-space:nowrap}
+/* 가장 좁은 폰(≈568px): 스테이지 진행 막대는 숨기고 숫자만 */
+@media (max-width:620px) and (orientation:landscape){
+  #stage-slot #stage-progress{display:none}
+}
+
+
+/* 그리기 화면: 주소창 있는 가로 폰(높이 ≤380px)에서는 세 칸으로
+   [팔레트 세로 띠] [그리기 판] [슬롯·주제·미리보기·도구·완성]. 작은 폰에서 닫기·펫·도구가 화면 밖으로 밀리던 문제 */
+@media (max-height:380px) and (orientation:landscape){
+  .sheet.draw-sheet{--pad:min(calc(100dvh - 38px),46vw);display:grid;padding:8px;gap:4px 8px;border-radius:18px;width:min(860px,100%);
+    grid-template-columns:62px var(--pad) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"pal pad head" "pal pad theme" "pal pad pv" "pal pad t1" "pal pad t2" "pal pad done"}
+  .draw-side,.draw-mid,.tool-col{display:contents}
+  .pad-wrap{grid-area:pad;width:var(--pad);border-radius:14px}
+  .palette{grid-area:pal;grid-template-columns:repeat(2,1fr);gap:4px;align-content:center}
+  .palette button{max-width:none;padding:2px;box-shadow:0 2px 0 var(--ink)}
+  .palette button.on{transform:scale(1.1);box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--ink)}
+  .draw-head{grid-area:head;gap:4px}
+  .slot-pick{gap:3px}
+  .slot-pick button{font-size:0;padding:4px 2px;border-radius:10px;min-width:0}
+  .slot-pick button [data-icon]{width:20px;height:20px}
+  #draw-close{width:30px;height:30px;flex:none}
+  #theme-banner{grid-area:theme;margin:0;padding:2px 7px;font-size:12px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;border-width:2px}
+  #theme-banner small{display:none}
+  .pv-col{grid-area:pv;width:auto;flex-direction:row;align-items:stretch;gap:6px;min-height:0}
+  #draw-preview{min-height:0;height:100%;width:auto;aspect-ratio:1;flex:none}
+  .pv-col .draw-hint{font-size:11px;align-self:center;flex:1;min-width:0}
+  .tool-col>.draw-tools:nth-child(2){grid-area:t1;flex-wrap:nowrap}
+  .tool-col>.draw-tools:nth-child(3){grid-area:t2}
+  .draw-tools{gap:4px}
+  .sizes{gap:3px}
+  .sizes button,.tbtn{width:28px;height:28px;border-radius:9px}
+  .tbtn{padding:4px}
+  .draw-tools .btn{padding:3px 8px;font-size:12px}
+  #pad-done.big{grid-area:done;font-size:18px;padding:6px;margin:0}
+}

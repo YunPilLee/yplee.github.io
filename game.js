@@ -116,7 +116,7 @@ const skillCost = (id, l) => 300 * 2.6 ** l * (SKILLS.findIndex(s => s.id === id
 
 // ───────────────────────── 상태 / 저장 ─────────────────────────
 const SAVE_KEY = 'noteman.save.v1';
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 function fresh() {
   return {
     v: 1, gold: 0, ink: 30, gems: 50,
@@ -1311,7 +1311,7 @@ function refreshUpg() {
     const u = UPG.find(x => x.k === row.dataset.k), lv = S.lv[u.k], b = buyInfo(u);
     const maxed = u.max != null && lv >= u.max;
     row.querySelector('.lv').textContent = `Lv.${lv}${maxed ? ' (MAX)' : ''}`;
-    row.querySelector('.d').innerHTML = maxed ? `<b>${u.val(lv)}</b>` : `<b>${u.val(lv)}</b> → ${u.val(lv + b.n)}`;
+    row.querySelector('.d').innerHTML = maxed ? `<b>${u.val(lv)}</b>` : `<b>${u.val(lv)}</b> <span class="nx">→ ${u.val(lv + b.n)}</span>`; // 좁은 화면에서 값 중간(1.2%/초)이 끊기지 않게
     const btn = row.querySelector('.buy');
     btn.innerHTML = maxed ? 'MAX' : `+${b.n} 레벨<small>${ic('gold')}${fmt(b.cost)}</small>`;
     btn.disabled = maxed;

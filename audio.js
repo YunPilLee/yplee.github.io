@@ -20,11 +20,13 @@ function ensure() {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); // interrupted: iOS (전화·다른 앱 소리 뒤)
   return ctx;
 }
-// 첫 터치에서 오디오 잠금 해제 (모바일 자동재생 정책)
-['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { ensure(); if (bgmOn) Music.start(); }, { passive: true }));
+// 첫 터치에서 오디오 잠금 해제 (모바일 자동재생 정책).
+// iOS Safari 는 손가락을 뗄 때(touchend·click)만 소리를 켤 수 있어서, pointerdown 만 들으면 아이폰은 계속 무음이었다.
+const unlock = () => { ensure(); if (bgmOn) Music.start(); };
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
 
 // 기본 음 하나: 주파수 미끄러짐 + 짧은 엔벨로프
 function tone(f, d = 0.08, { type = 'square', v = 0.12, to = null, at = 0, attack = 0.004, bus = null, detune = 0 } = {}) {
@@ -112,6 +114,7 @@ const Music = {
   setBoss(b) { this.boss = b; },
   tick() {
     if (!ctx || document.hidden) return;
+    if (this.nextT < ctx.currentTime - 0.1) this.nextT = ctx.currentTime + 0.05; // 다른 탭에 있다 돌아오면 밀린 음을 한꺼번에 몰아 치지 않고 지금부터
     const spb = 60 / (this.boss ? this.tempo + 24 : this.tempo) / 2; // 8분음표 길이
     while (this.nextT < ctx.currentTime + 0.35) {
       this.play(this.step, this.nextT, spb);
