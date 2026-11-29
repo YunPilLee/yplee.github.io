@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="screen-orientation" content="landscape">
+<meta name="theme-color" content="#fdf8ec">
+<meta name="description" content="내가 그린 무기로 싸우는 방치형 RPG, 노트맨 키우기">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta property="og:title" content="노트맨 키우기">
+<meta property="og:description" content="내가 그린 무기로 싸우는 방치형 RPG">
+<title>노트맨 키우기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts/jua.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <section id="battle">
+    <canvas id="cv"></canvas>
+
+    <header id="hud-top">
+      <div id="hero-chip" title="노트맨 레벨"><span class="hc-face" data-icon="face"></span><b id="hero-lv">1</b></div>
+      <div class="res-group">
+        <div class="res" id="res-gold"><span class="ri" data-icon="gold"></span><b id="r-gold">0</b></div>
+        <div class="res" id="res-ink"><span class="ri" data-icon="ink"></span><b id="r-ink">0</b></div>
+        <div class="res" id="res-gem"><span class="ri" data-icon="gem"></span><b id="r-gem">0</b></div>
+      </div>
+      <div id="stage-slot"></div>
+      <button id="btn-settings" class="round-btn" aria-label="설정"><span data-icon="settings"></span></button>
+    </header>
+
+    <div id="cp-pill"><span data-icon="atk"></span><span class="cp-l">전투력</span><b id="cp-val">0</b><i id="cp-up"></i></div>
+
+    <div id="stage-badge">
+      <div class="stage-row"><span id="stage-label">1-1</span><span id="chapter-name"></span></div>
+      <div id="stage-progress"><div id="stage-fill"></div><span id="stage-text">0 / 10</span></div>
+    </div>
+
+    <div id="boss-hud" class="hidden">
+      <div class="boss-title"><span data-icon="crown"></span><span id="boss-name"></span><span id="boss-time"></span></div>
+      <div class="boss-hp"><div id="boss-hp-fill"></div><span id="boss-hp-text"></span></div>
+      <div class="boss-timer"><div id="boss-timer-fill"></div></div>
+    </div>
+
+    <button id="btn-boss" class="btn btn-red hidden"><span data-icon="crown"></span>보스 도전</button>
+    <div id="skills"></div>
+    <button id="btn-draw" class="fab">
+      <span class="fab-ic" data-icon="draw"></span>
+      <span class="fab-t">장비 그리기</span>
+      <small id="draw-cost">잉크 10</small>
+    </button>
+    <div id="story-line"></div>
+    <div id="fever"><span id="fever-t">톡톡 탭!</span><i><b id="fever-fill"></b></i></div>
+    <section id="quest-bar" role="button" aria-label="퀘스트">
+      <span class="q-ic"><span data-icon="quest"></span><i id="q-dot" class="dot hidden"></i></span>
+      <div id="q-text"></div>
+      <span id="q-reward"></span>
+      <button id="q-claim" class="btn btn-yellow">받기</button>
+    </section>
+  </section>
+
+
+  <aside id="side">
+  <main id="panel">
+    <div id="tab-grow" class="tab on">
+      <div class="buy-mode"><span class="panel-title">성장</span><button data-n="1" class="on">x1</button><button data-n="10">x10</button><button data-n="100">x100</button><button data-n="max">MAX</button></div>
+      <div id="upg-list"></div>
+    </div>
+    <div id="tab-gear" class="tab">
+      <div id="avatar-card"></div>
+      <div id="set-card"></div>
+      <div class="panel-title">장착 중</div>
+      <div id="equip-slots"></div>
+      <div class="panel-title">보관함 <small id="inv-count"></small></div>
+      <div id="inv-grid"></div>
+    </div>
+    <div id="tab-skill" class="tab"><div class="panel-title">스킬</div><div id="skill-list"></div></div>
+    <div id="tab-rebirth" class="tab"><div id="rebirth-box"></div></div>
+    <div id="tab-dungeon" class="tab"><div class="panel-title">던전</div><div id="dungeon-list"></div></div>
+    <div id="tab-codex" class="tab"><div class="panel-title">낙서 도감</div><div id="codex-box"></div></div>
+    <div id="tab-gallery" class="tab"><div class="panel-title">노트맨 갤러리</div><div id="gallery-box"></div></div>
+    <div id="tab-shop" class="tab"><div class="panel-title">상점</div><div id="shop-list"></div></div>
+  </main>
+
+  <nav id="tabs">
+    <button data-tab="grow" class="on"><span data-icon="grow"></span>성장</button>
+    <button data-tab="gear"><span data-icon="gear"></span>장비</button>
+    <button data-tab="skill"><span data-icon="skill"></span>스킬</button>
+    <button data-tab="rebirth"><span data-icon="rebirth"></span>환생</button>
+    <button data-tab="dungeon"><span data-icon="dungeon"></span>던전</button>
+    <button data-tab="codex"><span data-icon="codex"></span>도감</button>
+    <button data-tab="gallery"><span data-icon="gallery"></span>갤러리</button>
+    <button data-tab="shop"><span data-icon="shop"></span>상점</button>
+  </nav>
+  </aside>
+</div>
+
+<!-- 드로잉 모달 -->
+<div id="draw-modal" class="modal hidden">
+  <div class="sheet draw-sheet">
+    <div class="pad-wrap">
+      <canvas id="pad-guide"></canvas>
+      <canvas id="pad"></canvas>
+      <div id="bp-pick" title="무기 도면"></div>
+      <div id="forge-gauge" class="hidden">
+        <div class="fg-top"><span>예상 가치</span><b id="fg-val">0</b></div>
+        <i class="fg-bar"><b id="fg-fill"></b></i>
+        <div id="fg-sub"></div>
+      </div>
+    </div>
+    <div class="draw-side">
+      <div class="draw-head">
+        <div class="slot-pick">
+          <button data-slot="face"><span data-icon="face"></span>얼굴</button>
+          <button data-slot="weapon" class="on"><span data-icon="weapon"></span>무기</button>
+          <button data-slot="hat"><span data-icon="hat"></span>모자</button>
+          <button data-slot="armor"><span data-icon="armor"></span>갑옷</button>
+          <button data-slot="pet"><span data-icon="pet"></span>펫</button>
+        </div>
+        <button class="round-btn" id="draw-close" aria-label="닫기"><span data-icon="close"></span></button>
+      </div>
+      <div id="theme-banner"></div>
+      <div class="draw-mid">
+        <div class="pv-col">
+          <canvas id="draw-preview"></canvas>
+          <p class="draw-hint" id="draw-hint"></p>
+        </div>
+        <div class="tool-col">
+          <div class="palette" id="palette"></div>
+          <div class="draw-tools">
+            <div class="sizes" id="sizes"></div>
+            <button id="tool-fill" class="tbtn" title="채우기"><span data-icon="bucket"></span></button>
+            <button id="tool-mirror" class="tbtn" title="좌우 대칭"><span data-icon="mirror"></span></button>
+          </div>
+          <div class="draw-tools">
+            <button id="pad-undo" class="tbtn" title="되돌리기"><span data-icon="undo"></span></button>
+            <button id="pad-redo" class="tbtn" title="다시 하기"><span data-icon="redo"></span></button>
+            <button id="pad-clear" class="tbtn" title="모두 지우기"><span data-icon="trash"></span></button>
+            <button id="draw-ex" class="btn btn-white">예시</button>
+            <button id="draw-skip" class="btn btn-white hidden">기본 얼굴로</button>
+          </div>
+        </div>
+      </div>
+      <button id="pad-done" class="btn btn-yellow big">완성! <small id="pad-cost"></small></button>
+    </div>
+  </div>
+</div>
+
+<!-- 공용 모달 -->
+<div id="modal" class="modal hidden"><div class="sheet" id="modal-body"></div></div>
+<div id="title" class="hidden">
+  <div class="title-box">
+    <div class="logo"></div>
+    <div class="tagline">내가 그린 무기로 싸운다!</div>
+    <div class="tap">터치해서 시작</div>
+  </div>
+  <div class="ver"></div>
+</div>
+<div id="toast"></div>
+<div id="finger" class="hidden"><span data-icon="finger"></span></div>
+<div id="rotate-hint"><div><span class="phone"></span><p>화면을 가로로 돌려주세요</p><small>노트맨 키우기는 가로 화면 게임이에요</small></div></div>
+
+<script src="firebase-config.js"></script>
+<script src="net.js"></script>
+<script src="art.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
