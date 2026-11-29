@@ -51,6 +51,14 @@ function toast(msg) {
 // ───────────────────────── 밸런스 ─────────────────────────
 const KILLS_PER_STAGE = 10, BOSS_TIME = 30, DRAW_COST = 10, INV_CAP = 40, OFFLINE_MAX = 8 * 3600;
 const REBIRTH_STAGE = 80;
+// 환생 선물: 새 노트를 펼칠 때마다 생기는 것 (환생 탭에 사다리로 보여 준다)
+const REB_PERKS = [
+  { id: 'rainbow', n: 1, ic: 'draw', t: '무지개 펜', d: '그을수록 색이 바뀌는 펜. 색감 점수가 쑥 올라요' },
+  { id: 'auto', n: 1, ic: 'grow', t: '자동 성장', d: '골드가 모이면 능력치를 알아서 올려요' },
+  { id: 'ff4', n: 2, ic: 'boost', t: '빨리 넘기기 ×4', d: '이미 그린 페이지를 4배로 넘겨요' },
+  { id: 'end', n: 7, ic: 'rebirth', t: '비밀 일기장 마지막 장', d: '노트맨 이야기의 끝' },
+];
+const perkOn = id => (S.rebirths || 0) >= REB_PERKS.find(p => p.id === id).n;
 const mHP = s => 8 * 1.25 ** (s - 1);
 const mATK = s => 1.2 * 1.2 ** (s - 1);
 const gk = s => 1.5 * 1.2 ** (s - 1);
@@ -116,7 +124,7 @@ const skillCost = (id, l) => 300 * 2.6 ** l * (SKILLS.findIndex(s => s.id === id
 
 // ───────────────────────── 상태 / 저장 ─────────────────────────
 const SAVE_KEY = 'noteman.save.v1';
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 function fresh() {
   return {
     v: 1, gold: 0, ink: 30, gems: 50,
@@ -214,12 +222,23 @@ const MAIN_Q = [
   { t: '스테이지 80 도달 (환생 해금)', k: 'best', n: 80, rw: { gems: 80 } },
   { t: '환생 1회', k: 'rebirths', n: 1, rw: { gems: 100, ink: 30 }, hint: 'rebirth' },
 ];
+// 목록이 끝난 뒤: 그때의 상태를 보고 의미 있는 목표를 만들어 저장한다 (이미 이룬 "최고 스테이지 50" 같은 빈 퀘스트 대신)
+// 순서: 그리기(바로 할 수 있음) → 장비 강화 → 최고 기록 경신 → 환생 → 사냥
+function genQuest(i) {
+  const j = i - MAIN_Q.length;
+  let kind = ['draws', 'enhance', 'best', 'rebirth', 'kills'][j % 5];
+  if (kind === 'rebirth' && S.best < REBIRTH_STAGE) kind = 'kills';
+  if (kind === 'draws') return { t: '장비 3개 더 그리기', k: 'draws', n: 3, rw: { ink: 20 }, hint: 'draw' };
+  // 강화는 횟수로 ("무기 +75" 같은 절대 목표는 높은 단계에서 한 시간 넘게 걸리고, 새 무기로 바꾸면 처음부터였다)
+  if (kind === 'enhance') return { t: '장비 강화 5회', k: 'enhance', n: 5, rw: { gems: 30 }, hint: 'gear' };
+  if (kind === 'best') { const n = S.best + (S.best < 150 ? 5 : 3); return { t: `최고 기록 경신: 스테이지 ${n}`, k: 'best', n, rw: { gems: 40, ink: 10 } }; } // 후반엔 한 판에 3~5스테이지라 +3
+  if (kind === 'rebirth') return { t: `환생 ${S.rebirths + 1}회`, k: 'rebirths', n: S.rebirths + 1, rw: { gems: 60, ink: 20 }, hint: 'rebirth' };
+  return { t: '몬스터 500마리 처치', k: 'kills', n: 500, rw: { ink: 10 } };
+}
 function mainQuest(i) {
   if (i < MAIN_Q.length) return MAIN_Q[i];
-  const j = i - MAIN_Q.length;
-  return j % 2 === 0
-    ? { t: `몬스터 ${300 + j * 50}마리 처치`, k: 'kills', n: 300 + j * 50, rw: { ink: 10 } }
-    : { t: `최고 스테이지 ${50 + (j - 1) * 5} 도달`, k: 'best', n: 50 + (j - 1) * 5, rw: { gems: 40 } };
+  if (!S.mq.gen || S.mq.gen.i !== i) S.mq.gen = { i, ...genQuest(i) };
+  return S.mq.gen;
 }
 const DAILY_Q = [
   { id: 'kills', t: '몬스터 300마리 처치', n: 300, rw: { gems: 10 } },
@@ -833,6 +852,7 @@ function bossWin() {
   S.stage++;
   S.kills = 0;
   let ink = 2, gems = 0;
+  if (S.rebirths && S.stage > S.best && !B.newPageSaid) { B.newPageSaid = true; say('노트맨', '여기부터는 처음 그리는 페이지야! 최고 기록 경신!'); }
   if (first) { S.maxStage = S.stage; S.best = Math.max(S.best, S.stage); ink += 2; gems = S.stage % 10 === 1 ? 30 : 5; }
   S.ink += ink; S.gems += gems;
   if (S.stage % 10 === 1) stamp(`${chapterNo(S.stage)}장`, '#4c8dff', A.theme(chapterNo(S.stage) - 1).n);
@@ -925,7 +945,25 @@ function frontEnemy() {
   return f;
 }
 
+// 이미 그린 페이지 빨리 넘기기: 환생 뒤 최고 기록보다 한참 아래 스테이지는 게임 시간을 2~4배로 돌린다.
+// 힘이 수십 배여도 스테이지는 몬스터가 나오는 속도로만 넘어가서, 환생 뒤 시간의 75~80%가 이미 깬 곳 반복이었다.
+function replaySpeed() {
+  if (!S.rebirths || B.mode !== 'stage' || B.hero.dead > 0 || S.stage >= S.best) return 1; // 새 페이지(최고 기록 이후)는 보통 속도
+  const r = S.stage / S.best, top = perkOn('ff4') ? 4 : 3;
+  return r < 0.7 ? top : r < 0.9 ? top - 1 : 2; // 최고 기록 바로 앞(사냥하며 힘을 모으는 구간 포함)도 2배
+}
+// 실제 시간으로 도는 것(종이비행기·동료 방문·자동 성장)은 한 번, 전투는 빨리 넘기기 배수만큼
 function update(dt) {
+  tickPlane(dt);
+  if (B.hero.dead <= 0) tickAlly(dt);
+  B.agT = (B.agT || 0) + dt;
+  if (B.agT >= 0.5) { B.agT = 0; autoGrow(); }
+  const n = replaySpeed();
+  if (n > 1 && !(B.ff > 1) && !B.ffSaid) { B.ffSaid = true; say('노트맨', '이미 그린 페이지는 휘리릭 넘길게!'); }
+  B.ff = n;
+  for (let i = 0; i < n; i++) step(dt);
+}
+function step(dt) {
   B.t += dt;
   tickFx(dt);
   if (B.hitStop > 0) { B.hitStop -= dt; return; }
@@ -1085,8 +1123,6 @@ function startFever() {
   track('fever');
 }
 function tickFx(dt) {
-  tickPlane(dt);
-  if (B.hero.dead <= 0) tickAlly(dt);
   if (B.feverT > 0) B.feverT = Math.max(0, B.feverT - dt);
   else if (performance.now() - B.lastTap > 1500) B.fever = Math.max(0, B.fever - dt * 0.04);
   B.floaters.forEach(f => { f.life -= dt; f.y += f.vy * dt; f.x += f.vx * dt; f.vy *= 0.92; });
@@ -1154,6 +1190,16 @@ function render() {
     const a = 0.35 + Math.sin(B.t * 10) * 0.12, g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
     g.addColorStop(0, 'rgba(255,159,67,0)'); g.addColorStop(1, `rgba(255,140,40,${a})`);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  if (B.ff > 1) { // 빨리 넘기기: ▶▶ ×3 이미 그린 페이지
+    const fs = Math.round(clamp(7 * K, 12, 15)), txt = `×${B.ff} 이미 그린 페이지`;
+    c.font = `${fs}px Jua, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
+    const tw = c.measureText(txt).width, h = Math.round(fs * 1.7), w = Math.round(tw + fs * 2.6), x = Math.round(W / 2 - w / 2), y = 46;
+    c.fillStyle = 'rgba(35,42,77,.8)'; c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, h / 2); else c.rect(x, y, w, h); c.fill();
+    const a = (Math.sin(B.t * 9) + 1) / 2, ty = y + h / 2, tx = x + fs * 0.6, sz = fs * 0.42;
+    c.fillStyle = `rgba(255,210,63,${0.65 + a * 0.35})`;
+    for (const dx of [0, sz * 1.25]) { c.beginPath(); c.moveTo(tx + dx, ty - sz); c.lineTo(tx + dx + sz * 1.2, ty); c.lineTo(tx + dx, ty + sz); c.closePath(); c.fill(); }
+    c.fillStyle = '#fff'; c.fillText(txt, x + fs * 2.1, ty + 1);
   }
   B.fx.forEach(f => { if (f.type === 'stamp') A.drawFx(c, f, K); });
   }
@@ -1251,11 +1297,35 @@ function renderTab() {
 
 // 성장
 let buyN = 1;
-$$('.buy-mode button').forEach(b => b.addEventListener('click', () => {
+$$('.buy-mode button[data-n]').forEach(b => b.addEventListener('click', () => {
   buyN = b.dataset.n === 'max' ? 'max' : +b.dataset.n;
-  $$('.buy-mode button').forEach(x => x.classList.toggle('on', x === b));
+  $$('.buy-mode button[data-n]').forEach(x => x.classList.toggle('on', x === b));
   renderUpg();
 }));
+// 자동 성장 (환생 1회 선물): 0.5초마다 가장 싼 능력치부터 (공격·체력 우선, 한 번에 최대 30단계)
+const AUTO_W = { atk: 1, hp: 1.15, spd: 1.6, crit: 1.7, cd: 1.9, regen: 2.6, gold: 3 };
+function autoGrow() {
+  if (!S.autoGrow || !perkOn('auto') || B.mode !== 'stage') return;
+  const t0 = st(), wasMax = B.hero.hp >= t0.maxHp - 1e-9, oldMax = t0.maxHp;
+  let n = 0;
+  for (; n < 30; n++) {
+    let best = null, bc = Infinity;
+    for (const u of UPG) { const lv = S.lv[u.k]; if (u.max != null && lv >= u.max) continue; const c = u.cost(lv) * AUTO_W[u.k]; if (c < bc) { bc = c; best = u; } }
+    if (!best || best.cost(S.lv[best.k]) > S.gold) break;
+    S.gold -= best.cost(S.lv[best.k]); S.lv[best.k]++;
+  }
+  if (!n) return;
+  track('upg', n); dirty();
+  const nm = st().maxHp; B.hero.hp = wasMax ? nm : Math.min(nm, B.hero.hp + (nm - oldMax));
+  if (curTab === 'grow') refreshUpg();
+}
+function syncAutoBtn() {
+  const b = $('#auto-grow'); if (!b) return;
+  b.classList.toggle('hidden', !perkOn('auto'));
+  b.classList.toggle('on', !!S.autoGrow);
+  b.title = S.autoGrow ? '자동 성장 켜짐 (누르면 끔)' : '자동 성장 꺼짐 (누르면 켬)';
+}
+$('#auto-grow').addEventListener('click', () => { S.autoGrow = S.autoGrow ? 0 : 1; syncAutoBtn(); save(); toast(S.autoGrow ? '⚙️ 자동 성장 켜짐' : '자동 성장 꺼짐'); });
 function buyInfo(u) {
   const lv = S.lv[u.k];
   let n = 0, cost = 0;
@@ -1282,6 +1352,7 @@ function buy(u) {
   return true;
 }
 function renderUpg() {
+  syncAutoBtn();
   const list = $('#upg-list');
   if (!list.children.length) {
     list.innerHTML = UPG.map(u => `
@@ -1609,6 +1680,8 @@ function renderRebirth() {
       <h3>${ic('rebirth')}새 노트 펼치기</h3>
       <p>스테이지·골드·성장 레벨은 처음으로 돌아가지만<br><b>책갈피</b>를 얻어 영구히 강해져요.</p>
       <p class="muted">그린 장비, 잉크, 보석, 스킬은 그대로 남아요.</p>
+      <div class="perk-title">새 노트 선물</div>
+      <ul class="perk-list">${REB_PERKS.map(p => `<li class="${S.rebirths >= p.n ? 'got' : ''}"><span class="pk-n">${p.n}회</span>${ic(p.ic)}<span class="pk-t"><b>${p.t}</b><small>${p.d}</small></span>${S.rebirths >= p.n ? '<i>받음</i>' : ''}</li>`).join('')}</ul>
       <div class="diary ${S.best > 70 ? '' : 'locked'}"><small>비밀 일기장 ${S.best > 70 ? `· ${diaryStep() + 1} / ${STORY.diary.length}` : '· 잠김'}</small><p>${S.best > 70 ? esc(STORY.diary[diaryStep()]) : '7장의 자물쇠를 열면 읽을 수 있어요.'}</p>${S.best > 70 && diaryStep() < STORY.diary.length - 1 ? '<i>환생할 때마다 한 줄이 바뀌어요.</i>' : ''}</div>
       <div class="stat-chips"><span>보유 책갈피 ${S.marks}개</span><span>공격·체력·골드 +${S.marks * 10}%</span><span>이번 최고 ${S.maxStage}</span></div>
       <div class="gain">${ic('bookmark')}+${gain}</div>
@@ -1624,6 +1697,10 @@ function doRebirth() {
   const gain = marksFor(S.maxStage);
   if (gain <= 0 || B.mode === 'dungeon') return false;
   S.marks += gain; S.rebirths++;
+  B.ffSaid = false; B.newPageSaid = false;
+  const gifts = REB_PERKS.filter(p => p.n === S.rebirths && p.id !== 'end');
+  if (gifts.some(p => p.id === 'auto')) S.autoGrow = 1;
+  if (gifts.length) setTimeout(() => showGifts(gifts), 1400);
   S.gold = 0; S.stage = 1; S.kills = 0; S.farming = false; S.maxStage = 1;
   for (const k in S.lv) S.lv[k] = 0;
   S.ink += 20;
@@ -1633,6 +1710,16 @@ function doRebirth() {
   renderSkills(); updateStageUI(); if (curTab === 'rebirth') renderRebirth();
   $('#upg-list').innerHTML = ''; if (curTab === 'grow') renderUpg();
   return true;
+}
+
+// 새 노트 선물 창 (환생 1회: 무지개 펜·자동 성장, 2회: 빨리 넘기기 ×4)
+function showGifts(gifts) {
+  const rb = gifts.some(p => p.id === 'rainbow');
+  AU.sfx.reveal(4); vib([30, 40, 60]);
+  openModal(`<div class="card-reveal gifts"><h2 style="justify-content:center">${ic('gift')}새 노트 선물!</h2>
+    <ul class="perk-list">${gifts.map(p => `<li class="got">${ic(p.ic)}<span class="pk-t"><b>${p.t}</b><small>${p.d}</small></span></li>`).join('')}</ul></div>
+    <div class="actions"><button data-a="ok">좋아요</button>${rb ? `<button data-a="draw" class="btn-yellow">${ic('draw')}무지개 펜으로 그리기</button>` : ''}</div>`,
+  { ok: closeModal, draw() { closeModal(); D.color = 'rb'; D.tool = 'pen'; openDraw('weapon'); } });
 }
 
 // 상점
@@ -1729,9 +1816,11 @@ const slotDef = k => k === 'face' ? FACE : SLOTS[k];
 const D = { slot: 'weapon', bp: 'sword', color: 4, size: 2, tool: 'pen', mirror: false, strokes: [], redo: [], cur: null, onClose: null };
 
 $('#palette').innerHTML = PALETTE.map((c, i) => `<button data-c="${i}" style="background:${c.hex}" title="${c.n}${c.el >= 0 ? ' · ' + COLORS[c.el].el : ''}"></button>`).join('') +
-  `<button data-c="-1" title="지우개" style="background:#fff">${ic('eraser')}</button>`;
+  `<button data-c="rb" class="rb hidden" title="무지개 펜 (환생 선물)"></button><button data-c="-1" title="지우개" style="background:#fff">${ic('eraser')}</button>`;
+// 무지개 펜: 한 획을 그어 가는 동안 빨주노초파남보 팔레트 색으로 조각조각 바꿔 그린다 (조각은 보통 획이라 점수·도트 변환이 그대로 동작)
+const RB = [2, 3, 8, 7, 6, 5, 4, 10, 11], RB_SEG = 0.075;
 $('#sizes').innerHTML = SIZES.map((s, i) => `<button data-s="${i}"><i style="width:${4 + i * 5}px;height:${4 + i * 5}px"></i></button>`).join('');
-$$('#palette button').forEach(b => b.addEventListener('click', () => { D.color = +b.dataset.c; if (D.color < 0) D.tool = 'pen'; syncTools(); }));
+$$('#palette button').forEach(b => b.addEventListener('click', () => { D.color = b.dataset.c === 'rb' ? 'rb' : +b.dataset.c; if (D.color < 0) D.tool = 'pen'; syncTools(); }));
 $$('#sizes button').forEach(b => b.addEventListener('click', () => { D.size = +b.dataset.s; syncTools(); }));
 $('#bp-pick').innerHTML = Object.entries(BLUEPRINTS).map(([k, b]) => `<button data-bp="${k}">${b.n}</button>`).join('');
 $$('#bp-pick button').forEach(b => b.addEventListener('click', () => { D.bp = b.dataset.bp; drawGuide(); syncTools(); updateGauge(); }));
@@ -1745,7 +1834,10 @@ $$('.slot-pick button').forEach(b => b.addEventListener('click', () => {
 }));
 function setSlot(k) { D.slot = k; D.strokes = []; D.redo = []; D.mirror = false; rebuildBase(); drawGuide(); syncTools(); }
 function syncTools() {
-  $$('#palette button').forEach(b => b.classList.toggle('on', +b.dataset.c === D.color));
+  const rbOn = perkOn('rainbow');
+  if (D.color === 'rb' && !rbOn) D.color = 4;
+  $('#palette .rb').classList.toggle('hidden', !rbOn); $('#palette').classList.toggle('has-rb', rbOn);
+  $$('#palette button').forEach(b => b.classList.toggle('on', b.dataset.c === 'rb' ? D.color === 'rb' : +b.dataset.c === D.color));
   $$('#sizes button').forEach(b => b.classList.toggle('on', +b.dataset.s === D.size));
   $('#tool-fill').classList.toggle('on', D.tool === 'fill');
   $('#tool-mirror').classList.toggle('on', D.mirror);
@@ -1871,13 +1963,15 @@ pad.addEventListener('pointerdown', e => {
   e.preventDefault();
   const [x, y] = padPos(e);
   D.redo = [];
-  if (D.tool === 'fill' && D.color >= 0) {
-    const s = { k: 'fill', c: D.color, x, y, m: D.mirror };
+  if (D.tool === 'fill' && (D.color >= 0 || D.color === 'rb')) {
+    const s = { k: 'fill', c: D.color === 'rb' ? RB[(D.rbI = (D.rbI || 0) + 1) % RB.length] : D.color, x, y, m: D.mirror };
     D.strokes.push(s); strokePath(bctx, s); redrawPad(); syncTools(); updateGauge();
     return;
   }
   pad.setPointerCapture(e.pointerId);
-  D.cur = { k: 'line', c: D.color, w: SIZES[D.size], pts: [[x, y]], m: D.mirror };
+  const rb = D.color === 'rb';
+  D.cur = { k: 'line', c: rb ? RB[(D.rbI = (D.rbI || 0) + 1) % RB.length] : D.color, w: SIZES[D.size], pts: [[x, y]], m: D.mirror, g: rb ? (D.rbG = (D.rbG || 0) + 1) : 0 };
+  D.rbLen = 0;
   D.strokes.push(D.cur);
   redrawPad();
 });
@@ -1886,7 +1980,15 @@ pad.addEventListener('pointermove', e => {
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for (const ev of events) {
     const p = padPos(ev), l = D.cur.pts[D.cur.pts.length - 1];
-    if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.003) D.cur.pts.push(p);
+    const dd = Math.hypot(p[0] - l[0], p[1] - l[1]);
+    if (dd > 0.003) {
+      D.cur.pts.push(p);
+      if (D.cur.g && (D.rbLen += dd) > RB_SEG) { // 무지개: 다음 색 조각으로 이어 그리기
+        strokePath(bctx, D.cur);
+        D.cur = { ...D.cur, c: RB[(D.rbI = (D.rbI || 0) + 1) % RB.length], pts: [p] };
+        D.strokes.push(D.cur); D.rbLen = 0;
+      }
+    }
   }
   redrawPad();
 });
@@ -1895,8 +1997,8 @@ pad.addEventListener('pointermove', e => {
   const s = D.cur; D.cur = null;
   strokePath(bctx, s); redrawPad(); syncTools(); updateGauge();
 }));
-$('#pad-undo').addEventListener('click', () => { if (!D.strokes.length) return; D.redo.push(D.strokes.pop()); rebuildBase(); syncTools(); });
-$('#pad-redo').addEventListener('click', () => { if (!D.redo.length) return; D.strokes.push(D.redo.pop()); rebuildBase(); syncTools(); });
+$('#pad-undo').addEventListener('click', () => { if (!D.strokes.length) return; const g = D.strokes[D.strokes.length - 1].g; do D.redo.push(D.strokes.pop()); while (g && D.strokes.length && D.strokes[D.strokes.length - 1].g === g); rebuildBase(); syncTools(); });
+$('#pad-redo').addEventListener('click', () => { if (!D.redo.length) return; const g = D.redo[D.redo.length - 1].g; do D.strokes.push(D.redo.pop()); while (g && D.redo.length && D.redo[D.redo.length - 1].g === g); rebuildBase(); syncTools(); });
 $('#pad-clear').addEventListener('click', () => { if (D.strokes.length && confirm('모두 지울까요?')) { D.strokes = []; D.redo = []; rebuildBase(); syncTools(); } });
 function closeDraw() {
   $('#draw-modal').classList.add('hidden'); D.trace = null;
@@ -2626,7 +2728,7 @@ window.addEventListener('pagehide', save);
 
 // 테스트·QA용 (주소에 ?debug 를 붙였을 때만)
 if (/[?&]debug\b/.test(location.search)) window.__nm = {
-  get S() { return S; }, B, st, analyze, D, lookImgs, avatarImg, bossName, rarityChances, STORY, say, showEnding, bossWin, enhanceOnce, doEnhance, plusTier, PLUS_TIERS, tapAttack, summonAlly, renderGallery, bossTap, fuse, fuseMats, enterDungeon, doRebirth, todayTheme, gainExp, expNeed, update, UPG, buy, buyInfo, claimMain, challengeBoss, itemMain, SLOTS,
+  get S() { return S; }, B, st, analyze, D, lookImgs, avatarImg, bossName, replaySpeed, mainQuest, track, autoGrow, perkOn, REB_PERKS, RB, showGifts, openDraw, rarityChances, STORY, say, showEnding, bossWin, enhanceOnce, doEnhance, plusTier, PLUS_TIERS, tapAttack, summonAlly, renderGallery, bossTap, fuse, fuseMats, enterDungeon, doRebirth, todayTheme, gainExp, expNeed, update, UPG, buy, buyInfo, claimMain, challengeBoss, itemMain, SLOTS,
   setBuyN(n) { buyN = n; },
   forceOpts(...ks) { DBG_OPTS.push(...ks); },
   // 밸런스 봇용: 그림 없이 장비 생성 (그림 점수 q)

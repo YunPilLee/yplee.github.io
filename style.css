@@ -746,3 +746,26 @@ body{word-break:keep-all}
   .draw-tools .btn{padding:3px 8px;font-size:12px}
   #pad-done.big{grid-area:done;font-size:18px;padding:6px;margin:0}
 }
+
+/* ───────── v2.11 환생 뒤 구간: 자동 성장 · 무지개 펜 · 새 노트 선물 ───────── */
+.auto-btn{position:relative}
+.buy-mode .auto-btn.on{background:#3ccf7a;color:#fff}
+.auto-btn.on::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--yellow);border:2px solid var(--ink)}
+.buy-mode:has(#auto-grow:not(.hidden)) .panel-title{display:none}
+#palette .rb{background:conic-gradient(#ff4b4b,#ff8a3d,#ffb800,#a3d94a,#22b566,#5cc8ff,#3b82f6,#8b5cf6,#ff7eb6,#ff4b4b)}
+.palette.has-rb{grid-template-columns:repeat(8,1fr)}
+.perk-title{margin:10px 0 4px;font-size:15px;color:var(--ink2)}
+.perk-list{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px;text-align:left}
+.perk-list li{display:flex;align-items:center;gap:8px;padding:6px 8px;border:2px dashed rgba(35,42,77,.3);border-radius:12px;background:#fffdf4;opacity:.8}
+.perk-list li.got{border-style:solid;border-color:var(--ink);background:#fff4c2;opacity:1}
+.perk-list .pk-n{flex:none;font-size:12px;background:var(--ink);color:var(--yellow);border-radius:8px;padding:1px 7px}
+.perk-list .svgi,.perk-list [data-icon]{width:24px;height:24px}
+.perk-list .pk-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.perk-list .pk-t b{font-weight:400;font-size:15px}
+.perk-list .pk-t small{font-size:12px;color:var(--ink2)}
+.perk-list i{font-style:normal;font-size:12px;color:#1f9d57;flex:none}
+.gifts h2{margin:0 0 8px}
+.gifts .perk-list li{padding:8px 10px}
+.gifts .perk-list .pk-t b{font-size:17px}
+/* 그리기 화면 세 칸 배치에서는 무지개 펜이 있어도 팔레트는 두 줄 띠 (위의 8칸 규칙보다 뒤에 와야 한다) */
+@media (max-height:380px) and (orientation:landscape){.palette.has-rb{grid-template-columns:repeat(2,1fr)}}
