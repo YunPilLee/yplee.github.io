@@ -56,9 +56,23 @@ const REB_PERKS = [
   { id: 'rainbow', n: 1, ic: 'draw', t: '무지개 펜', d: '그을수록 색이 바뀌는 펜. 색감 점수가 쑥 올라요' },
   { id: 'auto', n: 1, ic: 'grow', t: '자동 성장', d: '골드가 모이면 능력치를 알아서 올려요' },
   { id: 'ff4', n: 2, ic: 'boost', t: '빨리 넘기기 ×4', d: '이미 그린 페이지를 4배로 넘겨요' },
+  { id: 'stamp', n: 3, ic: 'draw', t: '도장 붓', d: '별·하트·동그라미·반짝이를 콕콕 찍어 꾸며요' },
+  { id: 'bp2', n: 4, ic: 'weapon', t: '새 무기 도면: 자·붓', d: '자는 치명타 확률, 붓은 골드 획득 확정' },
+  { id: 'ink', n: 5, ic: 'ink', t: '잉크 절약', d: '장비 그리기 잉크 10 → 7' },
+  { id: 'hair', n: 6, ic: 'face', t: '머리 색 바꾸기', d: '내 노트맨 머리카락 색 8가지' },
   { id: 'end', n: 7, ic: 'rebirth', t: '비밀 일기장 마지막 장', d: '노트맨 이야기의 끝' },
 ];
 const perkOn = id => (S.rebirths || 0) >= REB_PERKS.find(p => p.id === id).n;
+const perkN = id => REB_PERKS.find(p => p.id === id).n;
+const drawCost = () => (perkOn('ink') ? 7 : DRAW_COST); // 잉크 절약 (환생 5회 선물)
+// 머리 색 (환생 6회 선물): 머리카락 세 글자(h 바탕·H 빛·d 그늘)를 바꾼다. 0번은 기본 남색
+const HAIRS = [
+  { n: '남색', sw: null }, { n: '갈색', sw: { h: '#7a4a2e', H: '#b07a4f', d: '#4f2e1b' } },
+  { n: '검정', sw: { h: '#2f3140', H: '#5d6178', d: '#191a24' } }, { n: '금발', sw: { h: '#d9a632', H: '#ffe07a', d: '#9c7416' } },
+  { n: '빨강', sw: { h: '#c8423d', H: '#f07a6a', d: '#84251f' } }, { n: '분홍', sw: { h: '#ef6fa8', H: '#ffb3d4', d: '#b04679' } },
+  { n: '초록', sw: { h: '#2f9e5c', H: '#6fd394', d: '#1d6a3c' } }, { n: '은발', sw: { h: '#aab2c8', H: '#eef1f8', d: '#727b94' } },
+];
+const myHair = () => (perkOn('hair') && S.hair ? HAIRS[S.hair].sw : null);
 const mHP = s => 8 * 1.25 ** (s - 1);
 const mATK = s => 1.2 * 1.2 ** (s - 1);
 const gk = s => 1.5 * 1.2 ** (s - 1);
@@ -124,7 +138,7 @@ const skillCost = (id, l) => 300 * 2.6 ** l * (SKILLS.findIndex(s => s.id === id
 
 // ───────────────────────── 상태 / 저장 ─────────────────────────
 const SAVE_KEY = 'noteman.save.v1';
-const VERSION = '2.11.0';
+const VERSION = '2.12.0';
 function fresh() {
   return {
     v: 1, gold: 0, ink: 30, gems: 50,
@@ -433,7 +447,7 @@ function avatarImg() {
 function updateAvatarChip() {
   const f = $('#hero-chip .hc-face');
   if (S.avatar && !avatarImg()) return setTimeout(updateAvatarChip, 150);
-  f.innerHTML = `<img class="px" src="${A.headIcon(avatarImg())}" alt="">`;
+  f.innerHTML = `<img class="px" src="${A.headIcon(avatarImg(), 80, myHair())}" alt="">`;
 }
 function equipKeepHp(slot, id) {
   const ratio = B.hero.hp / st().maxHp;
@@ -505,7 +519,10 @@ const BLUEPRINTS = {
   hammer: { n: '망치', noun: '망치', opt: 'boss' },
   scythe: { n: '낫', noun: '낫', opt: 'leech' },
   staff: { n: '지팡이', noun: '지팡이', opt: 'skill' },
+  ruler: { n: '자', noun: '자', opt: 'crit', perk: 'bp2' },   // 환생 4회 선물: 노트 세계의 문구류 무기
+  brush: { n: '붓', noun: '붓', opt: 'gold', perk: 'bp2' },
 };
+const bpOpen = k => !BLUEPRINTS[k].perk || perkOn(BLUEPRINTS[k].perk);
 // 도면 모양: 손잡이(0.2,0.8)에서 오른쪽 위로 뻗는 축 기준 (s: 축 방향 0~1, w: 수직 오프셋)
 const BP_SHAPES = (() => {
   const box = (s0, s1, w) => [[s0, -w], [s1, -w], [s1, w], [s0, w]];
@@ -517,6 +534,8 @@ const BP_SHAPES = (() => {
     hammer: [box(-0.02, 0.72, 0.03), box(0.66, 0.97, 0.2)],
     scythe: [box(-0.02, 0.95, 0.03), [[0.86, -0.03], [0.96, -0.03], [0.9, -0.22], [0.7, -0.36], [0.48, -0.37], [0.72, -0.24]]],
     staff: [box(-0.02, 0.8, 0.025), circle(0.9, 0.1)],
+    ruler: [box(-0.02, 0.97, 0.065)],
+    brush: [box(-0.02, 0.6, 0.026), [[0.58, -0.05], [0.66, -0.085], [0.82, -0.09], [0.95, -0.04], [1.0, 0], [0.95, 0.04], [0.82, 0.09], [0.66, 0.085], [0.58, 0.05]]],
   };
 })();
 const BP_O = [0.2, 0.8], BP_U = [Math.SQRT1_2, -Math.SQRT1_2], BP_V = [Math.SQRT1_2, Math.SQRT1_2], BP_L = 0.9;
@@ -1250,7 +1269,7 @@ function updateTop() {
     b.querySelector('.cd').style.setProperty('--p', (B.cd[sk.id] / sk.cd * 100) + '%');
     b.classList.toggle('ready', B.cd[sk.id] <= 0);
   });
-  $('#draw-cost').textContent = S.ink >= DRAW_COST ? `잉크 ${DRAW_COST}` : '잉크 부족';
+  $('#draw-cost').textContent = S.ink >= drawCost() ? `잉크 ${drawCost()}` : '잉크 부족';
 }
 function updateStageUI() {
   const ch = chapterNo(S.stage);
@@ -1385,10 +1404,18 @@ function refreshUpg() {
 
 // 장비
 function renderAvatarCard() {
-  $('#avatar-card').innerHTML = `<div class="av-face">${S.avatar ? `<img src="${S.avatar}" alt="">` : window.NMArt.ICONS.face}</div>
+  $('#avatar-card').innerHTML = `<div class="av-face"><img class="px" src="${A.headIcon(avatarImg(), 80, myHair())}" alt=""></div>
     <div class="av-info"><b>내 노트맨</b><small>${S.avatar ? '직접 그린 얼굴' : '아직 기본 얼굴이에요'}</small></div>
-    <button class="buy cta" id="av-draw">${ic('draw')}${S.avatar ? '다시 그리기' : '얼굴 그리기'}</button>`;
+    <div class="av-btns"><button class="buy cta" id="av-draw">${ic('draw')}${S.avatar ? '다시 그리기' : '얼굴 그리기'}</button>${perkOn('hair') ? `<button class="buy" id="av-hair">${ic('face')}머리 색</button>` : ''}</div>`;
   $('#av-draw').addEventListener('click', () => openDraw('face'));
+  if ($('#av-hair')) $('#av-hair').addEventListener('click', openHair);
+}
+// 머리 색 고르기 (환생 6회 선물): 8가지를 내 얼굴 그대로 미리 보여 준다
+function openHair() {
+  const face = avatarImg();
+  openModal(`<h2 style="justify-content:center">${ic('face')}머리 색</h2>
+    <div class="hair-grid">${HAIRS.map((h, i) => `<button data-a="h${i}" class="hair-opt ${(S.hair || 0) === i ? 'on' : ''}"><img class="px" src="${A.headIcon(face, 64, h.sw)}" alt=""><span>${h.n}</span></button>`).join('')}</div>`,
+  Object.fromEntries(HAIRS.map((h, i) => ['h' + i, () => { S.hair = i; save(); closeModal(); updateAvatarChip(); renderAvatarCard(); toast(`💇 머리 색: ${h.n}`); }])));
 }
 function renderSetCard() {
   const si = setInfo();
@@ -1597,7 +1624,7 @@ function renderCodex() {
     <div class="stat-chips"><span>공격력 +${pct(cx.atk)}</span><span>체력 +${pct(cx.hp)}</span><span>골드 +${pct(cx.gold)}</span></div>
     <div class="panel-title">몬스터 <small>누르면 이야기</small></div><div class="cdx-grid">${mons}</div>
     <div class="panel-title">챕터 보스 <small>누르면 이야기</small></div><div class="cdx-grid">${bosses}</div>
-    <div class="panel-title">무기 도면 <small>도면마다 그려본 최고 가치</small></div><div class="bp-grid">${Object.entries(BLUEPRINTS).filter(([k]) => k !== 'free').map(([k, b]) => { const v = (S.bpBest || {})[k] || 0; return `<div class="bpc ${v ? '' : 'locked'}"><svg viewBox="0 0 1 1">${bpPolys(k).map(pg => `<polygon points="${pg.map(p => p.join(',')).join(' ')}"/>`).join('')}</svg><div class="nm">${b.n}</div><div class="cd-sub">${v ? fmt(v) : '미제작'}</div><div class="cd-b">${OPTS[b.opt].n} 확정</div></div>`; }).join('')}</div>`;
+    <div class="panel-title">무기 도면 <small>도면마다 그려본 최고 가치</small></div><div class="bp-grid">${Object.entries(BLUEPRINTS).filter(([k]) => k !== 'free').map(([k, b]) => { const v = (S.bpBest || {})[k] || 0; return `<div class="bpc ${v ? '' : 'locked'}"><svg viewBox="0 0 1 1">${bpPolys(k).map(pg => `<polygon points="${pg.map(p => p.join(',')).join(' ')}"/>`).join('')}</svg><div class="nm">${b.n}</div><div class="cd-sub">${v ? fmt(v) : bpOpen(k) ? '미제작' : `환생 ${perkN(b.perk)}회 선물`}</div><div class="cd-b">${OPTS[b.opt].n} 확정</div></div>`; }).join('')}</div>`;
   $$('#codex-box [data-cdx]').forEach(el => el.addEventListener('click', () => {
     const boss = el.dataset.cdx[0] === 'b', i = +el.dataset.cdx.slice(1), n = (boss ? S.codex.b[i] : S.codex.m[i]) || 0;
     if (!n) return toast('아직 만나지 못한 낙서예요');
@@ -1654,7 +1681,7 @@ function storyOnStage() {
 function showEnding() {
   storyMark('end'); S.gems += 300; save();
   AU.sfx.reveal(4); AU.sfx.clear();
-  const me = renderCardFrom(lookImgs(), avatarImg()).toDataURL();
+  const me = renderCardFrom(lookImgs(), avatarImg(), myHair()).toDataURL();
   openModal(`<div class="ending"><img class="ending-me" src="${me}" alt=""><h2>일기장의 마지막 줄</h2>
     <p class="diary-old">나는 그림을 못 그려.</p>
     <p class="diary-new">${esc(STORY.diary[STORY.diary.length - 1])}</p>
@@ -1812,6 +1839,20 @@ $('#palette').innerHTML = PALETTE.map((c, i) => `<button data-c="${i}" style="ba
   `<button data-c="rb" class="rb hidden" title="무지개 펜 (환생 선물)"></button><button data-c="-1" title="지우개" style="background:#fff">${ic('eraser')}</button>`;
 // 무지개 펜: 한 획을 그어 가는 동안 빨주노초파남보 팔레트 색으로 조각조각 바꿔 그린다 (조각은 보통 획이라 점수·도트 변환이 그대로 동작)
 const RB = [2, 3, 8, 7, 6, 5, 4, 10, 11], RB_SEG = 0.075;
+// 도장 붓 (환생 3회 선물): 누르는 곳에 모양을 콕. 버튼을 다시 누르면 모양이 바뀐다. 크기는 붓 굵기 버튼을 따른다
+const STAMPS = [
+  { k: 'star', n: '별', d: 'M0,-1 L0.235,-0.324 L0.951,-0.309 L0.38,0.124 L0.588,0.809 L0,0.4 L-0.588,0.809 L-0.38,0.124 L-0.951,-0.309 L-0.235,-0.324 Z' },
+  { k: 'heart', n: '하트', d: 'M0,0.85 C-0.9,0.25 -1,-0.35 -0.55,-0.75 C-0.25,-0.98 0,-0.7 0,-0.45 C0,-0.7 0.25,-0.98 0.55,-0.75 C1,-0.35 0.9,0.25 0,0.85 Z' },
+  { k: 'dot', n: '동그라미', d: 'M1,0 A1,1 0 1 1 -1,0 A1,1 0 1 1 1,0 Z' },
+  { k: 'spark', n: '반짝이', d: 'M0,-1 Q0.12,-0.12 1,0 Q0.12,0.12 0,1 Q-0.12,0.12 -1,0 Q-0.12,-0.12 0,-1 Z' },
+];
+const STAMP_R = [0.035, 0.055, 0.08, 0.12], stampP2 = {};
+const stampIcon = i => `<svg viewBox="-1.25 -1.25 2.5 2.5" style="width:100%;height:100%"><path d="${STAMPS[i].d}" fill="#232a4d"/></svg>`;
+$('#tool-stamp').addEventListener('click', () => {
+  if (D.tool !== 'stamp') D.tool = 'stamp'; else D.stamp = ((D.stamp || 0) + 1) % STAMPS.length;
+  if (D.color < 0) D.color = 4;
+  toast(`도장: ${STAMPS[D.stamp || 0].n}`); syncTools();
+});
 $('#sizes').innerHTML = SIZES.map((s, i) => `<button data-s="${i}"><i style="width:${4 + i * 5}px;height:${4 + i * 5}px"></i></button>`).join('');
 $$('#palette button').forEach(b => b.addEventListener('click', () => { D.color = b.dataset.c === 'rb' ? 'rb' : +b.dataset.c; if (D.color < 0) D.tool = 'pen'; syncTools(); }));
 $$('#sizes button').forEach(b => b.addEventListener('click', () => { D.size = +b.dataset.s; syncTools(); }));
@@ -1833,6 +1874,10 @@ function syncTools() {
   $$('#palette button').forEach(b => b.classList.toggle('on', b.dataset.c === 'rb' ? D.color === 'rb' : +b.dataset.c === D.color));
   $$('#sizes button').forEach(b => b.classList.toggle('on', +b.dataset.s === D.size));
   $('#tool-fill').classList.toggle('on', D.tool === 'fill');
+  if (D.tool === 'stamp' && !perkOn('stamp')) D.tool = 'pen';
+  const stB = $('#tool-stamp'); stB.classList.toggle('hidden', !perkOn('stamp')); stB.classList.toggle('on', D.tool === 'stamp'); stB.innerHTML = stampIcon(D.stamp || 0);
+  if (!bpOpen(D.bp)) D.bp = 'sword';
+  $$('#bp-pick button').forEach(b => b.classList.toggle('hidden', !bpOpen(b.dataset.bp)));
   $('#tool-mirror').classList.toggle('on', D.mirror);
   $('#pad-undo').disabled = !D.strokes.length; $('#pad-redo').disabled = !D.redo.length;
   $$('.slot-pick button').forEach(b => { b.classList.toggle('on', b.dataset.slot === D.slot); const u = slotDef(b.dataset.slot).unlock; b.classList.toggle('locked', !!u && S.best < u); });
@@ -1842,7 +1887,7 @@ function syncTools() {
   const face = D.slot === 'face';
   $('#theme-banner').classList.toggle('hidden', face);
   if (!face) renderThemeBanner();
-  $('#pad-cost').innerHTML = face ? '(무료)' : `${ic('ink')}${DRAW_COST} <span style="opacity:.6">/ ${S.ink}</span>`;
+  $('#pad-cost').innerHTML = face ? '(무료)' : `${ic('ink')}${drawCost()} <span style="opacity:.6">/ ${S.ink}</span>`;
   $('#draw-skip').classList.toggle('hidden', !(face && !S.avatar)); // 얼굴은 선택: 기본 얼굴로 두어도 퀘스트가 막히지 않는다
 }
 
@@ -1871,7 +1916,7 @@ function drawGuide() {
     c.fillStyle = 'rgba(214,69,61,.75)'; c.beginPath(); c.arc(0.2 * P, 0.8 * P, 12, 0, 7); c.fill();
     if (D.bp === 'free') { c.setLineDash([10, 12]); c.lineWidth = 3; c.strokeStyle = 'rgba(214,69,61,.4)'; L(0.2, 0.8, 0.8, 0.2); c.setLineDash([]); }
   } else if (D.slot === 'hat') { // 모자: 흐린 노트맨 머리 위에 그린다 (전투 화면과 1:1)
-    const px = P / A.N_HAT; A.heroGhost(c, 0.5 * P, 0.75 * P - A.HERO_HY / A.PXU * px, px);
+    const px = P / A.N_HAT; A.heroGhost(c, 0.5 * P, 0.75 * P - A.HERO_HY / A.PXU * px, px, 0.22, false, myHair());
     c.setLineDash([10, 12]); c.lineWidth = 3; c.strokeStyle = 'rgba(214,69,61,.4)';
     c.strokeRect(0.15 * P, 0.2 * P, 0.7 * P, 0.42 * P); c.setLineDash([]);
   } else if (D.slot === 'pet') {
@@ -1879,10 +1924,10 @@ function drawGuide() {
     c.fillStyle = 'rgba(155,107,255,.25)'; c.font = '40px Jua, sans-serif'; c.textAlign = 'center'; c.fillText('펫', 0.5 * P, 0.57 * P);
     c.fillStyle = 'rgba(214,69,61,.4)'; c.beginPath(); c.moveTo(0.86 * P, 0.55 * P); c.lineTo(0.8 * P, 0.5 * P); c.lineTo(0.8 * P, 0.6 * P); c.fill();
   } else if (D.slot === 'face') { // 얼굴: 머리 전체를 대신한다
-    const px = P / A.N_FACE; A.heroGhost(c, 0.5 * P, 0.5 * P - A.HERO_HY / A.PXU * px, px, 0.3, true);
+    const px = P / A.N_FACE; A.heroGhost(c, 0.5 * P, 0.5 * P - A.HERO_HY / A.PXU * px, px, 0.3, true, myHair());
     c.setLineDash([16, 14]); c.lineWidth = 5; c.strokeStyle = 'rgba(31,42,68,.3)'; O(0.5, 0.5, 0.34); c.setLineDash([]);
   } else { // 갑옷: 흐린 노트맨 몸 위에 그린다. 입으면 기본 옷은 사라지고 이 그림이 옷이 된다
-    const px = P / A.N_ARMOR; A.heroGhost(c, 0.5 * P, 0.2 * P - A.BODY.neck / A.PXU * px, px);
+    const px = P / A.N_ARMOR; A.heroGhost(c, 0.5 * P, 0.2 * P - A.BODY.neck / A.PXU * px, px, 0.22, false, myHair());
     c.setLineDash([10, 12]); c.lineWidth = 3; c.strokeStyle = 'rgba(214,69,61,.4)';
     c.strokeRect(0.19 * P, 0.2 * P, 0.62 * P, 0.56 * P); c.setLineDash([]);
   }
@@ -1902,8 +1947,14 @@ function linePath(c, s, pts) {
   }
   const l = p[p.length - 1]; c.lineTo(l[0] * PAD, l[1] * PAD); c.stroke();
 }
+function stampPath(c, s, nx) {
+  const p = stampP2[s.sh] || (stampP2[s.sh] = new Path2D(STAMPS.find(t => t.k === s.sh).d));
+  c.save(); c.globalCompositeOperation = s.c < 0 ? 'destination-out' : 'source-over'; c.fillStyle = colorOf(s);
+  c.translate(nx * PAD, s.y * PAD); c.scale(s.r * PAD, s.r * PAD); c.fill(p); c.restore();
+}
 function strokePath(c, s) {
   if (s.k === 'fill') { floodFill(c, s.x, s.y, colorOf(s)); if (s.m) floodFill(c, 1 - s.x, s.y, colorOf(s)); }
+  else if (s.k === 'stamp') { stampPath(c, s, s.x); if (s.m) stampPath(c, s, 1 - s.x); }
   else { linePath(c, s, s.pts); if (s.m) linePath(c, s, s.pts.map(([x, y]) => [1 - x, y])); }
   c.globalCompositeOperation = 'source-over';
 }
@@ -1956,6 +2007,11 @@ pad.addEventListener('pointerdown', e => {
   e.preventDefault();
   const [x, y] = padPos(e);
   D.redo = [];
+  if (D.tool === 'stamp') {
+    const s = { k: 'stamp', sh: STAMPS[D.stamp || 0].k, c: D.color === 'rb' ? RB[(D.rbI = (D.rbI || 0) + 1) % RB.length] : D.color, x, y, r: STAMP_R[D.size], m: D.mirror };
+    D.strokes.push(s); strokePath(bctx, s); redrawPad(); syncTools(); updateGauge();
+    return;
+  }
   if (D.tool === 'fill' && (D.color >= 0 || D.color === 'rb')) {
     const s = { k: 'fill', c: D.color === 'rb' ? RB[(D.rbI = (D.rbI || 0) + 1) % RB.length] : D.color, x, y, m: D.mirror };
     D.strokes.push(s); strokePath(bctx, s); redrawPad(); syncTools(); updateGauge();
@@ -2092,7 +2148,7 @@ function exampleCard(set, i) { // 입은 모습: 지금 내 노트맨(얼굴 포
   const slot = exSlot(set), w = slot === 'weapon' || slot === 'pet' ? 140 : 112, h = slot === 'hat' ? 170 : 140, dpr = 2, cv = document.createElement('canvas'); cv.width = w * dpr; cv.height = h * dpr;
   const c = cv.getContext('2d'); c.scale(dpr, dpr);
   if (slot === 'pet') A.drawPet(c, exampleCanvas(set, i), 30, h - 8 - 92 * 1.6 + 60, 1.6, 1, 0);
-  A.drawHero(c, { x: slot === 'weapon' ? 40 : slot === 'pet' ? 92 : 46, G: h - 8, K: 1.6, t: 1, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, buff: 0, hpFrac: 1, imgs: slot === 'pet' ? {} : { [slot]: exampleCanvas(set, i) }, face: avatarImg() });
+  A.drawHero(c, { x: slot === 'weapon' ? 40 : slot === 'pet' ? 92 : 46, G: h - 8, K: 1.6, t: 1, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, buff: 0, hpFrac: 1, imgs: slot === 'pet' ? {} : { [slot]: exampleCanvas(set, i) }, face: avatarImg(), hair: myHair() });
   return cv.toDataURL();
 }
 const EX_NOTE = {
@@ -2143,7 +2199,7 @@ function renderPreview(t) {
   if (SLOT_KEYS.includes(D.slot)) imgs[D.slot] = pad;
   const face = D.slot === 'face' ? pad : avatarImg();
   if (imgs.pet) A.drawPet(pvx, imgs.pet, hx - 46 * k, g - 92 * k, k, t, 0);
-  A.drawHero(pvx, { x: hx, G: g, K: k, t, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, buff: 0, imgs, face, hpFrac: 1, drawDefaultWeapon: A.drawPencil });
+  A.drawHero(pvx, { x: hx, G: g, K: k, t, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, buff: 0, imgs, face, hpFrac: 1, drawDefaultWeapon: A.drawPencil, hair: myHair() });
 }
 
 function analyze(noise = true) {
@@ -2171,8 +2227,9 @@ function analyze(noise = true) {
   for (const s of inkStrokes) {
     let l = 0;
     if (s.k === 'fill') l = 0.6; // 채우기는 넓게 칠한 만큼 색 비중에 반영
+    else if (s.k === 'stamp') l = s.r * 5; // 도장: 크기만큼
     else for (let i = 1; i < s.pts.length; i++) l += Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]);
-    if (s.k !== 'fill') len += l * (s.m ? 2 : 1);
+    if (s.k !== 'fill' && s.k !== 'stamp') len += l * (s.m ? 2 : 1);
     const el = PALETTE[s.c].el;
     if (el >= 0) colW[el] += (l + 0.01) * (s.w || 0.05) * (s.m ? 2 : 1);
   }
@@ -2236,9 +2293,9 @@ $('#pad-done').addEventListener('click', () => {
     updateAvatarChip(); closeDraw();
     return;
   }
-  if (S.ink < DRAW_COST) return toast('잉크가 부족해요! 보스를 잡거나 상점에서 받아요');
+  if (S.ink < drawCost()) return toast('잉크가 부족해요! 보스를 잡거나 상점에서 받아요');
   if (S.items.length >= INV_CAP) return toast('보관함이 가득 찼어요. 장비를 분해해주세요');
-  S.ink -= DRAW_COST;
+  S.ink -= drawCost();
   const th = todayTheme(), themed = D.slot === th.slot && a.el === th.c;
   if (themed) a.q = Math.min(1, a.q + 0.12);
   // 첫 그림은 최소 희귀 보장 (첫 세션 감동), 주제 그림은 최소 희귀
@@ -2374,7 +2431,7 @@ async function shareItem(it) {
   if (imgs.pet) A.drawPet(x, imgs.pet, 320 - 46 * KK, GG - 92 * KK, KK, 0, 0);
   A.drawMonster(x, { x: 840, r: 34, type: monsterType(S.stage), boss: true, seed: 11, hitT: 0, hp: 1, max: 1, moving: false, lunge: 0, kb: 0, die: 0 }, { G: GG, K: KK * 0.85, t: 1.1, heroX: 320, chapter: ch });
   const faceIm = S.avatar ? await loadIm(S.avatar) : null;
-  A.drawHero(x, { x: 320, G: GG, K: KK, t: 1.2, walking: false, ph: 0, swing: 0.55, dead: 0, flash: 0, buff: 0, imgs: { weapon: imgs.weapon || null, hat: imgs.hat || null, armor: imgs.armor || null }, face: faceIm ? stickerize(faceIm, 0.6) : null, hpFrac: 1, drawDefaultWeapon: A.drawPencil });
+  A.drawHero(x, { x: 320, G: GG, K: KK, t: 1.2, walking: false, ph: 0, swing: 0.55, dead: 0, flash: 0, buff: 0, imgs: { weapon: imgs.weapon || null, hat: imgs.hat || null, armor: imgs.armor || null }, face: faceIm ? stickerize(faceIm, 0.6) : null, hpFrac: 1, drawDefaultWeapon: A.drawPencil, hair: myHair() });
   A.drawFx(x, { type: 'slash', x: 690, y: GG - 150, crit: true, life: 0.12, max: 0.16 }, KK);
   x.restore();
   x.strokeStyle = '#232a4d'; x.lineWidth = 8; x.beginPath(); x.moveTo(0, SH); x.lineTo(N, SH); x.stroke();
@@ -2414,14 +2471,14 @@ async function shareItem(it) {
 
 // ───────────────────────── 노트맨 카드 (갤러리·동료용 이미지) ─────────────────────────
 // 투명 배경 320×320에 외형·얼굴·펫을 입은 노트맨 전신을 그린다
-function renderCardFrom(imgs, face) {
+function renderCardFrom(imgs, face, hair = null) {
   const N = 320, c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d');
   if (imgs.pet) A.drawPet(x, imgs.pet, 150 - 46 * 2, 300 - 92 * 2, 2, 0.4, 0);
-  A.drawHero(x, { x: 150, G: 300, K: 2, t: 0.4, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, buff: 0, imgs, face, hpFrac: 1, drawDefaultWeapon: A.drawPencil });
+  A.drawHero(x, { x: 150, G: 300, K: 2, t: 0.4, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, buff: 0, imgs, face, hpFrac: 1, drawDefaultWeapon: A.drawPencil, hair });
   return c;
 }
-const myCard = () => renderCardFrom(lookImgs(), avatarImg()).toDataURL('image/png');
+const myCard = () => renderCardFrom(lookImgs(), avatarImg(), myHair()).toDataURL('image/png');
 
 // 데모 모드용 "예시" 노트맨: 무작위 낙서 장비를 입힌 견본 (실제 유저처럼 보이지 않게 '예시' 표시)
 function doodle(fn) { const c = document.createElement('canvas'); c.width = c.height = 192; const x = c.getContext('2d'); x.lineCap = x.lineJoin = 'round'; fn(x, 192); return stickerize(c); }
@@ -2721,7 +2778,7 @@ window.addEventListener('pagehide', save);
 
 // 테스트·QA용 (주소에 ?debug 를 붙였을 때만)
 if (/[?&]debug\b/.test(location.search)) window.__nm = {
-  get S() { return S; }, B, st, analyze, D, lookImgs, avatarImg, bossName, replaySpeed, mainQuest, track, autoGrow, perkOn, REB_PERKS, RB, showGifts, openDraw, rarityChances, STORY, say, showEnding, bossWin, enhanceOnce, doEnhance, plusTier, PLUS_TIERS, tapAttack, summonAlly, renderGallery, bossTap, fuse, fuseMats, enterDungeon, doRebirth, todayTheme, gainExp, expNeed, update, UPG, buy, buyInfo, claimMain, challengeBoss, itemMain, SLOTS,
+  get S() { return S; }, B, st, analyze, D, lookImgs, avatarImg, bossName, replaySpeed, mainQuest, track, autoGrow, perkOn, REB_PERKS, RB, showGifts, openDraw, drawCost, STAMPS, HAIRS, myHair, openHair, BLUEPRINTS, rarityChances, STORY, say, showEnding, bossWin, enhanceOnce, doEnhance, plusTier, PLUS_TIERS, tapAttack, summonAlly, renderGallery, bossTap, fuse, fuseMats, enterDungeon, doRebirth, todayTheme, gainExp, expNeed, update, UPG, buy, buyInfo, claimMain, challengeBoss, itemMain, SLOTS,
   setBuyN(n) { buyN = n; },
   forceOpts(...ks) { DBG_OPTS.push(...ks); },
   // 밸런스 봇용: 그림 없이 장비 생성 (그림 점수 q)

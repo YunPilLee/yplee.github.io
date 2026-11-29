@@ -545,11 +545,13 @@ function bbox(p) { let x0 = p.n, x1 = 0, y0 = p.n, y1 = 0; for (let y = 0; y < p
 // 그리기 판의 동그라미(중심 0.5,0.5 반지름 0.34)가 노트맨 머리 원(반지름 약 9.5칸)에 맞는다
 const FACE_BLANK = { x: PAL.s, e: PAL.s, i: PAL.s, p: PAL.s, m: PAL.s };
 const faceCache = new WeakMap();
-function faceHead(face) {
+// 머리 색 바꾸기: 머리카락 글자(h 바탕·H 빛·d 그늘)만 바꿔 굽는다 (bake 캐시는 바꾼 색 조합별로)
+const headSw = (hair, extra) => (hair || extra ? Object.assign({}, extra || {}, hair || {}) : undefined);
+function faceHead(face, hair) {
   if (!face) return null;
-  const src = face.raw || face, ver = src.__v || 0;
-  let e = faceCache.get(src); if (e && e.ver === ver) return e.cv;
-  const fc = pixelate(src, N_FACE, 'face'), rows = SPR.head, base = bake('head', FACE_BLANK);
+  const src = face.raw || face, ver = src.__v || 0, hk = hair ? hair.h : '';
+  let e = faceCache.get(src); if (e && e.ver === ver && e.hk === hk) return e.cv;
+  const fc = pixelate(src, N_FACE, 'face'), rows = SPR.head, base = bake('head', headSw(hair, FACE_BLANK));
   const cv = mkCanvas(20, 20), x = cv.getContext('2d'); x.drawImage(base, 0, 0);
   const near = (c3, h, d) => { const q = hexRgb(h); return Math.abs(c3[0] - q[0]) + Math.abs(c3[1] - q[1]) + Math.abs(c3[2] - q[2]) < d; };
   let onFace = 0;
@@ -563,18 +565,18 @@ function faceHead(face) {
     if ('sSpmeix'.includes(ch)) onFace++;
   }
   const out = onFace >= 3 ? cv : null; // 얼굴 안에 그린 게 거의 없으면 기본 얼굴을 쓴다
-  faceCache.set(src, { ver, cv: out }); return out;
+  faceCache.set(src, { ver, hk, cv: out }); return out;
 }
 // 머리만 잘라 아이콘으로 (상단 레벨 표시 · 장비 탭)
-function headIcon(face, size = 80) {
+function headIcon(face, size = 80, hair = null) {
   const cv = mkCanvas(size, size), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
-  x.drawImage(faceHead(face) || bake('head'), Math.round(size * 0.05), Math.round(size * 0.05), Math.round(size * 0.9), Math.round(size * 0.9));
+  x.drawImage(faceHead(face, hair) || bake('head', headSw(hair)), Math.round(size * 0.05), Math.round(size * 0.05), Math.round(size * 0.9), Math.round(size * 0.9));
   return cv.toDataURL();
 }
 const pxSize = K => Math.max(1, Math.round(K * (window.NM_HERO_SCALE || 1.12) * PXU));
 const BW = 140, BH = 104, OX = 52, OY = 82; // 조립용 작은 화면과 그 안의 발바닥 위치
 let hb = null;
-function composeHero({ t, walking, ph, swing, dead, flash, imgs, face, drawDefaultWeapon, tiers, blankFace }) {
+function composeHero({ t, walking, ph, swing, dead, flash, imgs, face, drawDefaultWeapon, tiers, blankFace, hair }) {
   const TR = tiers || {};
   if (!hb) hb = mkCanvas(BW, BH);
   const x = hb.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, BW, BH); x.imageSmoothingEnabled = false;
@@ -616,10 +618,10 @@ function composeHero({ t, walking, ph, swing, dead, flash, imgs, face, drawDefau
   if (ang < -0.25) frontArm();
   // 머리
   const hx0 = lean, hy0 = bob;
-  const fh = face ? faceHead(face) : null;
-  if (fh || blankFace) { x.drawImage(fh || bake('head', FACE_BLANK), -10 + hx0, -38 + hy0); if (swing > 0.3 || flash > 0) { x.fillStyle = OUT; x.fillRect(hx0, -22 + hy0, 2, 2); } }
+  const fh = face ? faceHead(face, hair) : null;
+  if (fh || blankFace) { x.drawImage(fh || bake('head', headSw(hair, FACE_BLANK)), -10 + hx0, -38 + hy0); if (swing > 0.3 || flash > 0) { x.fillStyle = OUT; x.fillRect(hx0, -22 + hy0, 2, 2); } }
   else {
-    x.drawImage(bake('head'), -10 + hx0, -38 + hy0);
+    x.drawImage(bake('head', headSw(hair)), -10 + hx0, -38 + hy0);
     const ex = [-4 + hx0, 2 + hx0], ey = -25 + hy0; // 눈 3×3
     if (dead > 0 || flash > 0 || (t % 3.4) < 0.12) { // 감은 눈
       x.fillStyle = PAL.s; ex.forEach(e => x.fillRect(e, ey, 3, 3)); x.fillStyle = OUT; ex.forEach(e => x.fillRect(e, ey + 1, 3, 1));
@@ -659,8 +661,8 @@ function drawHero(c, o) {
   if (dead <= 0 && hpFrac < 0.999) bar(c, x, G + 5 * K, 44 * K, 7 * K, hpFrac, '#3ccf7a');
 }
 // 그리기 판 가이드용: 맨몸 노트맨을 흐리게 (pad 좌표계, 1픽셀 = px)
-function heroGhost(c, x0, y0, px, alpha = 0.22, blankFace = false) {
-  const buf = composeHero({ t: 1, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, imgs: {}, face: null, blankFace });
+function heroGhost(c, x0, y0, px, alpha = 0.22, blankFace = false, hair = null) {
+  const buf = composeHero({ t: 1, walking: false, ph: 0, swing: 0, dead: 0, flash: 0, imgs: {}, face: null, blankFace, hair });
   c.save(); c.globalAlpha = alpha; c.imageSmoothingEnabled = false; c.drawImage(buf, x0 - OX * px, y0 - OY * px, BW * px, BH * px); c.restore();
 }
 function bar(c, cx, y, w, h, frac, color) {

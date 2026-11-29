@@ -778,3 +778,17 @@ body{word-break:keep-all}
 /* 보스전에는 대사를 보스 체력바 아래로 (작은 폰에서 보스 이름·체력을 가렸다) */
 #battle:has(#boss-hud:not(.hidden)) #story-line{top:116px}
 @media (max-width:760px) and (orientation:landscape){#battle:has(#boss-hud:not(.hidden)) #story-line{top:110px}}
+
+/* ───────── v2.12 환생 3~6회 선물: 도장 붓 · 머리 색 ───────── */
+#tool-stamp{padding:5px}
+#tool-stamp svg{display:block}
+.av-btns{display:flex;flex-direction:column;gap:4px;flex:none}
+.av-btns .buy{min-width:0}
+.av-face img.px{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.hair-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 2px}
+.hair-opt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-width:2px;border-radius:14px;background:#fff;box-shadow:0 3px 0 var(--ink)}
+.hair-opt img{width:56px;height:56px;image-rendering:pixelated}
+.hair-opt span{font-size:13px}
+.hair-opt.on{background:#fff4c2;box-shadow:0 0 0 3px var(--yellow),0 3px 0 var(--ink)}
+@media (max-height:430px){.hair-opt img{width:44px;height:44px}.hair-grid{gap:6px}}
+
