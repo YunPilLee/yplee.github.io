@@ -769,3 +769,12 @@ body{word-break:keep-all}
 .gifts .perk-list .pk-t b{font-size:17px}
 /* 그리기 화면 세 칸 배치에서는 무지개 펜이 있어도 팔레트는 두 줄 띠 (위의 8칸 규칙보다 뒤에 와야 한다) */
 @media (max-height:380px) and (orientation:landscape){.palette.has-rb{grid-template-columns:repeat(2,1fr)}}
+/* 빨리 넘기기: 스테이지 배지의 진행 막대 자리에 ▶▶×3 (같은 폭이라 상단 줄이 넘치지 않는다) */
+#ff-chip{display:none;align-items:center;gap:2px;color:var(--yellow);font-size:14px;line-height:1;white-space:nowrap}
+#ff-chip::before{content:"";width:13px;height:10px;background:var(--yellow);clip-path:polygon(0 0,45% 50%,45% 0,100% 50%,45% 100%,45% 50%,0 100%);animation:ffBlink .6s ease-in-out infinite alternate}
+#stage-badge.ff #stage-progress{display:none!important}
+#stage-badge.ff #ff-chip{display:inline-flex}
+@keyframes ffBlink{from{opacity:.55}to{opacity:1}}
+/* 보스전에는 대사를 보스 체력바 아래로 (작은 폰에서 보스 이름·체력을 가렸다) */
+#battle:has(#boss-hud:not(.hidden)) #story-line{top:116px}
+@media (max-width:760px) and (orientation:landscape){#battle:has(#boss-hud:not(.hidden)) #story-line{top:110px}}

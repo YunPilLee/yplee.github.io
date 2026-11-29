@@ -1191,16 +1191,6 @@ function render() {
     g.addColorStop(0, 'rgba(255,159,67,0)'); g.addColorStop(1, `rgba(255,140,40,${a})`);
     c.fillStyle = g; c.fillRect(0, 0, W, H);
   }
-  if (B.ff > 1) { // 빨리 넘기기: ▶▶ ×3 이미 그린 페이지
-    const fs = Math.round(clamp(7 * K, 12, 15)), txt = `×${B.ff} 이미 그린 페이지`;
-    c.font = `${fs}px Jua, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
-    const tw = c.measureText(txt).width, h = Math.round(fs * 1.7), w = Math.round(tw + fs * 2.6), x = Math.round(W / 2 - w / 2), y = 46;
-    c.fillStyle = 'rgba(35,42,77,.8)'; c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, h / 2); else c.rect(x, y, w, h); c.fill();
-    const a = (Math.sin(B.t * 9) + 1) / 2, ty = y + h / 2, tx = x + fs * 0.6, sz = fs * 0.42;
-    c.fillStyle = `rgba(255,210,63,${0.65 + a * 0.35})`;
-    for (const dx of [0, sz * 1.25]) { c.beginPath(); c.moveTo(tx + dx, ty - sz); c.lineTo(tx + dx + sz * 1.2, ty); c.lineTo(tx + dx, ty + sz); c.closePath(); c.fill(); }
-    c.fillStyle = '#fff'; c.fillText(txt, x + fs * 2.1, ty + 1);
-  }
   B.fx.forEach(f => { if (f.type === 'stamp') A.drawFx(c, f, K); });
   }
 }
@@ -1222,6 +1212,9 @@ function updateCP() {
   if (cp > cpBase * 1.005 || cp < cpBase) cpBase = cp;
 }
 function updateTop() {
+  const ffOn = B.ff > 1; // 빨리 넘기는 동안 스테이지 진행 막대 자리에 ▶▶×3
+  $('#stage-badge').classList.toggle('ff', ffOn);
+  if (ffOn) $('#ff-chip').textContent = '×' + B.ff;
   $('#hero-lv').textContent = S.hlv;
   $('#hero-chip').style.setProperty('--p', (S.exp / expNeed(S.hlv) * 100).toFixed(1) + '%');
   updateCP();
